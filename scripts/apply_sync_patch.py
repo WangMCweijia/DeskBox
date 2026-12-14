@@ -96,7 +96,7 @@ FILE_SERVICE = pathlib.Path("src/DeskBox/Services/FileService.cs")
 
 CSPROJ = pathlib.Path("src/DeskBox/DeskBox.csproj")
 OLD_VERSION = "1.5.12"
-NEW_VERSION = "1.5.13"
+NEW_VERSION = "1.5.14"
 
 # Raw CreateFileW has no MAX_PATH escape hatch. Managed APIs resolve long
 # paths themselves, so a 264-character file was readable by Directory,

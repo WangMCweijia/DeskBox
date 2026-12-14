@@ -78,7 +78,7 @@ public sealed partial class SettingsWindow
                     {
                         seeded.Add(new DidaProjectItem(
                             id,
-                            scopeIds.Count == 1 && storedName is not null ? storedName : DisplayName(id)));
+                            ResolveProjectName(id, scopeIds.Count, storedName)));
                     }
                 }
 
@@ -293,6 +293,15 @@ public sealed partial class SettingsWindow
                 {
                     ids.Add(item.Id);
                     names.Add(item.Name);
+
+                    // A seeded row carries the raw id as its placeholder; only a
+                    // name that came from /project may enter the cache, or the
+                    // next launch would keep showing the placeholder.
+                    if (!string.IsNullOrWhiteSpace(item.Name) &&
+                        !string.Equals(item.Name, item.Id, StringComparison.Ordinal))
+                    {
+                        _didaConfig.ProjectNames[item.Id] = item.Name;
+                    }
                 }
             }
 
@@ -349,6 +358,23 @@ public sealed partial class SettingsWindow
         }
 
         SetDidaStatus("已启用，等待首次同步（同步范围：" + scopeLabel + "）。");
+    }
+
+    /// <summary>
+    /// Row name for a project that has not been reloaded from /project yet.
+    /// The cache is filled whenever the list came from the API, so a restart
+    /// keeps showing real names instead of ids; the legacy single-scope
+    /// ProjectName only helps when exactly one project is in scope.
+    /// </summary>
+    private string ResolveProjectName(string projectId, int scopeCount, string? storedName)
+    {
+        if (_didaConfig.ProjectNames.TryGetValue(projectId, out string? cached) &&
+            !string.IsNullOrWhiteSpace(cached))
+        {
+            return cached;
+        }
+
+        return scopeCount == 1 && storedName is not null ? storedName : DisplayName(projectId);
     }
 
     private static string DisplayName(string projectId) =>

@@ -38,6 +38,14 @@ internal sealed class DidaSyncConfig
     /// </summary>
     public List<string> ProjectIds { get; } = new();
 
+    /// <summary>
+    /// Project id -> display name, as learned the last time the settings page
+    /// called /project. The sync engine never fetches the project list on its
+    /// own, so without this cache every restart would fall back to showing raw
+    /// ids in the multi-select list.
+    /// </summary>
+    public Dictionary<string, string> ProjectNames { get; } = new(StringComparer.Ordinal);
+
     public int PollSeconds { get; set; } = 12;
 
     public int CompletedLookbackDays { get; set; } = 7;
@@ -101,6 +109,34 @@ internal sealed class DidaSyncConfig
             config.BaseUrl = string.IsNullOrWhiteSpace(baseUrl) ? DefaultBaseUrl : baseUrl.TrimEnd('/');
             config.ProjectId = ReadString(root, "projectId");
             config.ProjectName = ReadString(root, "projectName");
+
+            if (root["projectNames"] is JsonObject names)
+            {
+                foreach (KeyValuePair<string, JsonNode?> entry in names)
+                {
+                    string id = entry.Key?.Trim() ?? string.Empty;
+                    if (id.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    string name;
+                    try
+                    {
+                        name = entry.Value?.GetValue<string>()?.Trim() ?? string.Empty;
+                    }
+                    catch
+                    {
+                        name = string.Empty;
+                    }
+
+                    if (name.Length > 0)
+                    {
+                        config.ProjectNames[id] = name;
+                    }
+                }
+            }
+
             if (root["projectIds"] is JsonArray ids)
             {
                 foreach (JsonNode? node in ids)
@@ -138,6 +174,16 @@ internal sealed class DidaSyncConfig
             writer.WriteString("baseUrl", string.IsNullOrWhiteSpace(BaseUrl) ? DefaultBaseUrl : BaseUrl);
             writer.WriteString("projectId", PrimaryProjectId);
             writer.WriteString("projectName", ProjectName ?? string.Empty);
+            writer.WriteStartObject("projectNames");
+            foreach (KeyValuePair<string, string> entry in ProjectNames)
+            {
+                if (entry.Key.Length > 0 && !string.IsNullOrWhiteSpace(entry.Value))
+                {
+                    writer.WriteString(entry.Key, entry.Value);
+                }
+            }
+
+            writer.WriteEndObject();
             writer.WriteStartArray("projectIds");
             foreach (string id in SyncProjectIds)
             {
